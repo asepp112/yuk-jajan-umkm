@@ -1,0 +1,6 @@
+{
+  "name": "YukJajan",
+  "description": "Platform penemuan pedagang lokal Purwokerto yang menghubungkan pembeli dengan pedagang menetap dan pedagang keliling secara langsung.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
