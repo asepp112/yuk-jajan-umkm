@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Bell, Heart, Home, Map, User } from 'lucide-react';
 import type {
   AppNotification,
+  BuyerPreferences,
+  BuyerRadiusFilter,
   BuyerTab,
   CategoryFilter,
   CategoryRecord,
@@ -26,10 +28,15 @@ interface BuyerAppProps {
   onSearchChange: (q: string) => void;
   selectedCategory: CategoryFilter;
   onSelectCategory: (cat: CategoryFilter) => void;
+  selectedRadius: BuyerRadiusFilter;
+  onSelectRadius: (radius: BuyerRadiusFilter) => void;
   favoriteMerchantIds: string[];
   favoriteProductIds: string[];
   onToggleFavoriteMerchant: (merchantId: string) => void;
   onToggleFavoriteProduct: (productId: string) => void;
+  buyerPreferences: BuyerPreferences;
+  onUpdateBuyerPreferences: (next: BuyerPreferences) => void;
+  onTrackWhatsAppClick: (merchantId: string) => void;
   notificationSettings: NotificationSettings;
   onUpdateNotificationSettings: (next: NotificationSettings) => void;
   notifications: AppNotification[];
@@ -55,10 +62,15 @@ export function BuyerApp({
   onSearchChange,
   selectedCategory,
   onSelectCategory,
+  selectedRadius,
+  onSelectRadius,
   favoriteMerchantIds,
   favoriteProductIds,
   onToggleFavoriteMerchant,
   onToggleFavoriteProduct,
+  buyerPreferences,
+  onUpdateBuyerPreferences,
+  onTrackWhatsAppClick,
   notificationSettings,
   onUpdateNotificationSettings,
   notifications,
@@ -104,15 +116,17 @@ export function BuyerApp({
       {/* Mobile Header */}
       <header className="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-8 h-8 rounded-xl bg-[#EA580C] text-white font-extrabold text-sm flex items-center justify-center shrink-0">
-            YJ
-          </span>
+          <img
+            src="/assets/aistudio/watermarked_img_1716999847086409175_ff747080.jpg"
+            alt="Logo YukJajan"
+            className="w-8 h-8 rounded-xl object-cover shrink-0 shadow-2xs"
+          />
           <div className="min-w-0">
             <span className="text-base font-extrabold text-[#0F172A] block leading-none">
               YukJajan
             </span>
             <span className="text-[11px] font-medium text-slate-500 block mt-0.5">
-              Pembeli · Purwokerto
+              Cek Dulu, Baru Jajan!
             </span>
           </div>
         </div>
@@ -139,11 +153,14 @@ export function BuyerApp({
         {selectedMerchant ? (
           <BuyerMerchantDetail
             merchant={selectedMerchant}
+            allMerchants={merchants}
             favoriteMerchantIds={favoriteMerchantIds}
             favoriteProductIds={favoriteProductIds}
             onToggleFavoriteMerchant={onToggleFavoriteMerchant}
             onToggleFavoriteProduct={onToggleFavoriteProduct}
             onNavigateToMap={handleNavigateToMap}
+            onSelectMerchantDetail={handleOpenDetail}
+            onTrackWhatsAppClick={onTrackWhatsAppClick}
             onBack={() => onSelectMerchantId(null)}
           />
         ) : activeTab === 'beranda' ? (
@@ -154,6 +171,8 @@ export function BuyerApp({
             onSearchChange={onSearchChange}
             selectedCategory={selectedCategory}
             onSelectCategory={onSelectCategory}
+            selectedRadius={selectedRadius}
+            onSelectRadius={onSelectRadius}
             favoriteMerchantIds={favoriteMerchantIds}
             onToggleFavoriteMerchant={onToggleFavoriteMerchant}
             onOpenMerchantDetail={handleOpenDetail}
@@ -162,6 +181,8 @@ export function BuyerApp({
           <BuyerMapView
             merchants={merchants}
             initialSelectedMerchantId={mapFocusMerchantId}
+            selectedRadius={selectedRadius}
+            onSelectRadius={onSelectRadius}
             onOpenMerchantDetail={handleOpenDetail}
           />
         ) : activeTab === 'favorit' ? (
@@ -191,6 +212,9 @@ export function BuyerApp({
           <BuyerAccountView
             favoriteMerchantsCount={favoriteMerchantIds.length}
             favoriteProductsCount={favoriteProductIds.length}
+            preferences={buyerPreferences}
+            categories={categories}
+            onUpdatePreferences={onUpdateBuyerPreferences}
             onSwitchToMerchantMode={onSwitchToMerchantMode}
             onResetDemoData={onResetDemoData}
           />

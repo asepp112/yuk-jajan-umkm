@@ -1,21 +1,26 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Eye,
   Heart,
   Megaphone,
+  MessageCircle,
   Navigation,
+  Package,
   Power,
   Radio,
   Square,
+  WifiOff,
 } from 'lucide-react';
 import type { Merchant, MovementState } from '../../types/yukjajan';
 import {
+  formatRupiah,
   formatSessionTimer,
   getAdaptiveGpsInterval,
   getMerchantStatus,
 } from '../../utils/yukjajanLogic';
-import { StatusBadge } from '../StatusBadge';
+import { StatusBadge, VisualThumbnail } from '../StatusBadge';
 
 interface MerchantDashboardViewProps {
   merchant: Merchant;
@@ -24,6 +29,8 @@ interface MerchantDashboardViewProps {
   onStopKonek: (merchantId: string) => void;
   onChangeMovementState: (merchantId: string, state: MovementState) => void;
   onRefreshLocationPing: (merchantId: string) => void;
+  onSimulateSignalDrop: (merchantId: string) => void;
+  onToggleProductStock: (merchantId: string, productId: string) => void;
   onGoToPromo: () => void;
 }
 
@@ -34,6 +41,8 @@ export function MerchantDashboardView({
   onStopKonek,
   onChangeMovementState,
   onRefreshLocationPing,
+  onSimulateSignalDrop,
+  onToggleProductStock,
   onGoToPromo,
 }: MerchantDashboardViewProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -48,6 +57,9 @@ export function MerchantDashboardView({
 
   const status = getMerchantStatus(merchant);
   const isOpen = merchant.isOpenToday === true;
+  const isSignalStale =
+    merchant.type === 'Keliling' &&
+    (status.code === 'LOKASI_LAMA' || status.code === 'LOKASI_MULAI_LAMA');
   const sessionSeconds =
     merchant.pedagangKonekActive && merchant.konekSessionStartedAt
       ? Math.max(0, Math.floor((nowMs - merchant.konekSessionStartedAt) / 1000))
@@ -56,15 +68,49 @@ export function MerchantDashboardView({
 
   return (
     <div className="space-y-3 pb-5">
-      {/* Status Overview */}
+      {/* Banner Peringatan Sinyal GPS Terputus / LOKASI LAMA */}
+      {isSignalStale && (
+        <div
+          role="alert"
+          data-testid="gps-signal-lost-banner"
+          className="bg-red-50 border-2 border-[#DC2626] rounded-2xl p-3.5 space-y-2.5"
+        >
+          <div className="flex items-start gap-2.5">
+            <WifiOff className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <p className="text-xs font-extrabold text-[#DC2626] flex items-center gap-1">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Sinyal GPS Terputus — Status: {status.label}</span>
+              </p>
+              <p className="text-xs text-red-950 leading-relaxed">
+                Posisi gerobakmu sedang tidak terbarui di layar pembeli ({status.subLabel}). Aktifkan kembali sinyal GPS agar status kembali <strong>LIVE</strong>.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              merchant.pedagangKonekActive
+                ? onRefreshLocationPing(merchant.id)
+                : onStartKonek(merchant.id)
+            }
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+          >
+            <Navigation className="w-4 h-4" aria-hidden="true" />
+            <span>Pulihkan GPS & Perbarui Lokasi</span>
+          </button>
+        </div>
+      )}
+
+      {/* Greeting & Status Overview */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-[11px] font-medium text-slate-600 block">
-              Status Tampilan di Pembeli
+            <span className="text-[11px] font-semibold text-[#EA580C] block">
+              Halo, {merchant.name}!
             </span>
             <h2 className="text-base font-extrabold text-[#0F172A]">
-              {merchant.name}
+              Status Tampilan di Pembeli
             </h2>
           </div>
           <StatusBadge merchant={merchant} compact />
@@ -192,6 +238,17 @@ export function MerchantDashboardView({
                   <span>Perbarui Titik Lokasi Sekarang</span>
                 </button>
 
+                {!isSignalStale && (
+                  <button
+                    type="button"
+                    onClick={() => onSimulateSignalDrop(merchant.id)}
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1.5 hover:bg-slate-50"
+                  >
+                    <WifiOff className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                    <span>Simulasikan Sinyal Terputus (LOKASI LAMA)</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => onStopKonek(merchant.id)}
@@ -231,7 +288,17 @@ export function MerchantDashboardView({
 
       {/* Statistik Ringkas */}
       <section className="space-y-2" aria-label="Statistik ringkas pedagang">
-        <h3 className="text-sm font-extrabold text-[#0F172A]">Statistik Minggu Ini</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-[#0F172A]">Statistik Minggu Ini</h3>
+          <button
+            type="button"
+            onClick={onGoToPromo}
+            className="text-xs font-bold text-[#EA580C] inline-flex items-center gap-1 hover:underline"
+          >
+            <Megaphone className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{merchant.promo.active ? 'Promo Aktif' : 'Pasang Promo'}</span>
+          </button>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           <div className="bg-white border border-slate-200 rounded-2xl p-3">
             <div className="flex items-center gap-1 text-slate-600 text-[11px] font-semibold">
@@ -251,21 +318,79 @@ export function MerchantDashboardView({
               {merchant.viewsCount}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onGoToPromo}
-            className="bg-white border border-slate-200 rounded-2xl p-3 text-left hover:border-orange-300"
-          >
+          <div className="bg-white border border-slate-200 rounded-2xl p-3">
             <div className="flex items-center gap-1 text-slate-600 text-[11px] font-semibold">
-              <Megaphone className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-              <span>Promosi</span>
+              <MessageCircle className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
+              <span>Klik WA</span>
             </div>
-            <p className="text-xl font-extrabold text-[#0F172A] font-mono tabular-nums mt-1">
-              {merchant.promoClicksCount}
+            <p
+              className="text-xl font-extrabold text-[#0F172A] font-mono tabular-nums mt-1"
+              data-testid="merchant-wa-clicks"
+            >
+              {merchant.waClicksCount}
             </p>
-          </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Stok Produk Cepat */}
+      <section
+        className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5"
+        aria-label="Ubah stok produk cepat"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-1.5">
+            <Package className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+            <span>Stok Produk Cepat</span>
+          </h3>
+          <span className="text-[11px] font-medium text-slate-500">
+            Ketuk 1x untuk ubah
+          </span>
+        </div>
+
+        <div className="divide-y divide-slate-100">
+          {merchant.products.map((product) => {
+            const isAvailable = product.stock === 'Tersedia';
+            return (
+              <div
+                key={product.id}
+                className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <VisualThumbnail
+                    src={product.imageUrl}
+                    alt={product.name}
+                    category={product.category}
+                    className="w-11 h-11 rounded-xl border border-slate-200"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#0F172A] truncate">
+                      {product.name}
+                    </p>
+                    <p className="text-[11px] text-slate-500 font-mono tabular-nums">
+                      {formatRupiah(product.price)} / {product.unit}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onToggleProductStock(merchant.id, product.id)}
+                  aria-pressed={isAvailable}
+                  data-testid={`quick-stock-${product.id}`}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 border transition-colors ${
+                    isAvailable
+                      ? 'bg-emerald-50 border-emerald-300 text-[#16A34A] hover:bg-emerald-100'
+                      : 'bg-red-50 border-red-200 text-[#DC2626] hover:bg-red-100'
+                  }`}
+                >
+                  {isAvailable ? 'Tersedia' : 'Habis'}
+                </button>
+              </div>
+            );
+          })}
         </div>
       </section>
     </div>
   );
 }
+

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowRightLeft, Check, Store } from 'lucide-react';
+import { ArrowRightLeft, Check, FileText, Store } from 'lucide-react';
 import type { Merchant } from '../../types/yukjajan';
+import { PrivacyTermsModal } from '../PrivacyTermsModal';
 
 interface MerchantAccountViewProps {
   merchant: Merchant;
@@ -20,6 +21,7 @@ export function MerchantAccountView({
   const [usualHours, setUsualHours] = useState(merchant.usualHours);
   const [phone, setPhone] = useState(merchant.phone);
   const [saved, setSaved] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,12 +116,27 @@ export function MerchantAccountView({
 
       <button
         type="button"
+        onClick={() => setPrivacyOpen(true)}
+        className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-[#0F172A] text-xs font-bold flex items-center justify-center gap-2 hover:bg-slate-50"
+      >
+        <FileText className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+        <span>Kebijakan Privasi & Syarat Ketentuan</span>
+      </button>
+
+      <button
+        type="button"
         onClick={onSwitchToBuyerMode}
         className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold flex items-center justify-center gap-2"
       >
         <ArrowRightLeft className="w-4 h-4" aria-hidden="true" />
         <span>Kembali ke Mode Pembeli</span>
       </button>
+
+      <PrivacyTermsModal
+        open={privacyOpen}
+        roleLabel="Pedagang"
+        onClose={() => setPrivacyOpen(false)}
+      />
     </div>
   );
 }

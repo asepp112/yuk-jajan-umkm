@@ -4,10 +4,15 @@ import {
   buildWhatsAppLink,
   evaluateRadiusNotification,
   filterMerchants,
+  filterMerchantsByRadius,
   formatDistance,
+  formatFileSize,
   formatSessionTimer,
   getAdaptiveGpsInterval,
   getMerchantStatus,
+  getPromoRemainingLabel,
+  getSimilarOpenAlternatives,
+  isPromoExpiringSoon,
   NOTIFICATION_COOLDOWN_MS,
 } from './yukjajanLogic';
 import type { Merchant, NotificationSettings } from '../types/yukjajan';
@@ -32,10 +37,12 @@ function makeMerchant(overrides: Partial<Merchant> = {}): Merchant {
     location: { x: 45, y: 40, landmark: 'Depan Gerbang UHB Kampus 2' },
     favoritesCount: 24,
     viewsCount: 140,
+    waClicksCount: 18,
     promoClicksCount: 12,
     verificationStatus: 'Aktif',
     promo: {
       active: false,
+      status: 'Nonaktif',
       packageName: null,
       headline: '',
       subtext: '',
@@ -172,3 +179,82 @@ test('adaptive GPS interval, distance, timer, and WhatsApp link formatting', () 
   assert.match(wa, /^https:\/\/wa\.me\/6281234567890\?text=/);
   assert.match(decodeURIComponent(wa), /Bakso urat/);
 });
+
+test('getSimilarOpenAlternatives recommends operational same-category merchants when target is TUTUP', () => {
+  const closedRoti = makeMerchant({
+    id: 'roti',
+    name: 'Roti Pak Joko',
+    category: 'Makanan',
+    isOpenToday: false,
+    pedagangKonekActive: false,
+  });
+  const liveBakso = makeMerchant({
+    id: 'bakso',
+    name: 'Bakso Mas Budi',
+    category: 'Makanan',
+    distanceMeters: 300,
+    isOpenToday: true,
+    pedagangKonekActive: true,
+    lastUpdatedSecondsAgo: 20,
+  });
+  const openWarung = makeMerchant({
+    id: 'warung',
+    name: 'Warung Bu Tini',
+    category: 'Toko',
+    type: 'Menetap',
+    distanceMeters: 250,
+    isOpenToday: true,
+    pedagangKonekActive: false,
+  });
+
+  const alternatives = getSimilarOpenAlternatives(closedRoti, [
+    closedRoti,
+    openWarung,
+    liveBakso,
+  ]);
+  assert.equal(alternatives.length, 2);
+  assert.equal(alternatives[0].id, 'bakso');
+  assert.equal(alternatives[1].id, 'warung');
+});
+
+test('filterMerchantsByRadius detects empty operational merchants at tight radius and expands cleanly', () => {
+  const m250 = makeMerchant({ id: 'm250', distanceMeters: 250, isOpenToday: true, pedagangKonekActive: true });
+  const m600 = makeMerchant({ id: 'm600', distanceMeters: 600, isOpenToday: true, pedagangKonekActive: true });
+
+  const tight = filterMerchantsByRadius([m250, m600], 100);
+  assert.equal(tight.merchantsInRadius.length, 0);
+  assert.equal(tight.operationalCount, 0);
+
+  const medium = filterMerchantsByRadius([m250, m600], 500);
+  assert.equal(medium.merchantsInRadius.length, 1);
+  assert.equal(medium.operationalCount, 1);
+
+  const wide = filterMerchantsByRadius([m250, m600], 1000);
+  assert.equal(wide.merchantsInRadius.length, 2);
+  assert.equal(wide.operationalCount, 2);
+});
+
+test('isPromoExpiringSoon flags active promos under 2 days remaining and formatFileSize formats bytes cleanly', () => {
+  const now = 1_700_000_000_000;
+  const expiringPromo = {
+    active: true,
+    status: 'Aktif' as const,
+    packageName: '7 Hari' as const,
+    headline: 'Promo',
+    subtext: 'Sub',
+    expiresAtMs: now + 30 * 60 * 60 * 1000, // 30 hours
+  };
+  assert.equal(isPromoExpiringSoon(expiringPromo, now), true);
+  assert.equal(getPromoRemainingLabel(expiringPromo.expiresAtMs, now), 'Sisa 1 hari 6 jam');
+
+  const freshPromo = {
+    ...expiringPromo,
+    expiresAtMs: now + 5 * 24 * 60 * 60 * 1000,
+  };
+  assert.equal(isPromoExpiringSoon(freshPromo, now), false);
+
+  assert.equal(formatFileSize(850), '850 B');
+  assert.equal(formatFileSize(65536), '64 KB');
+  assert.equal(formatFileSize(1_572_864), '1,5 MB');
+});
+

@@ -16,26 +16,33 @@ import {
   formatDistance,
   formatRupiah,
   getMerchantStatus,
+  getSimilarOpenAlternatives,
 } from '../../utils/yukjajanLogic';
 import { StatusBadge, VisualThumbnail } from '../StatusBadge';
 
 interface BuyerMerchantDetailProps {
   merchant: Merchant;
+  allMerchants: Merchant[];
   favoriteMerchantIds: string[];
   favoriteProductIds: string[];
   onToggleFavoriteMerchant: (merchantId: string) => void;
   onToggleFavoriteProduct: (productId: string) => void;
   onNavigateToMap: (merchantId: string) => void;
+  onSelectMerchantDetail: (merchantId: string) => void;
+  onTrackWhatsAppClick: (merchantId: string) => void;
   onBack: () => void;
 }
 
 export function BuyerMerchantDetail({
   merchant,
+  allMerchants,
   favoriteMerchantIds,
   favoriteProductIds,
   onToggleFavoriteMerchant,
   onToggleFavoriteProduct,
   onNavigateToMap,
+  onSelectMerchantDetail,
+  onTrackWhatsAppClick,
   onBack,
 }: BuyerMerchantDetailProps) {
   const [contactModal, setContactModal] = useState<{
@@ -45,6 +52,10 @@ export function BuyerMerchantDetail({
 
   const isMerchantFav = favoriteMerchantIds.includes(merchant.id);
   const status = getMerchantStatus(merchant);
+  const alternatives =
+    status.code === 'TUTUP'
+      ? getSimilarOpenAlternatives(merchant, allMerchants, 2)
+      : [];
 
   const waUrl = buildWhatsAppLink(merchant, contactModal?.productName);
   const waPreviewMessage = decodeURIComponent(waUrl.split('text=')[1] ?? '');
@@ -129,7 +140,10 @@ export function BuyerMerchantDetail({
         <div className="grid grid-cols-3 gap-2 pt-1">
           <button
             type="button"
-            onClick={() => setContactModal({ type: 'wa' })}
+            onClick={() => {
+              onTrackWhatsAppClick(merchant.id);
+              setContactModal({ type: 'wa' });
+            }}
             className="min-h-[46px] px-2 py-2.5 rounded-xl bg-[#16A34A] hover:bg-green-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
           >
             <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -155,6 +169,55 @@ export function BuyerMerchantDetail({
           </button>
         </div>
       </div>
+
+      {/* Edge-case Notice: LOKASI LAMA */}
+      {status.code === 'LOKASI_LAMA' && (
+        <div className="bg-slate-100 border border-slate-300 rounded-2xl p-3.5 text-xs text-slate-700 space-y-1">
+          <p className="font-extrabold text-[#0F172A]">
+            Perhatian: Lokasi Belum Diperbarui ({status.subLabel})
+          </p>
+          <p>
+            Pin di peta menunjukkan titik terakhir yang tercatat, bukan posisi langsung saat ini. Hubungi pedagang lewat WhatsApp/Telepon sebelum berangkat.
+          </p>
+        </div>
+      )}
+
+      {/* Edge-case Notice: TUTUP -> Saran Alternatif Terdekat yang Buka */}
+      {status.code === 'TUTUP' && alternatives.length > 0 && (
+        <section
+          className="bg-orange-50 border border-orange-200 rounded-2xl p-3.5 space-y-2.5"
+          aria-label="Saran alternatif pedagang buka terdekat"
+        >
+          <div className="space-y-0.5">
+            <h3 className="text-xs font-extrabold text-[#0F172A]">
+              Pedagang sedang tutup · Alternatif buka di dekatmu
+            </h3>
+            <p className="text-[11px] text-slate-600">
+              Cek pedagang lain yang sedang aktif sekarang:
+            </p>
+          </div>
+          <div className="space-y-2">
+            {alternatives.map((alt) => (
+              <button
+                key={alt.id}
+                type="button"
+                onClick={() => onSelectMerchantDetail(alt.id)}
+                className="w-full min-h-[48px] bg-white border border-orange-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-left hover:border-[#EA580C]"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#0F172A] truncate">
+                    {alt.name}
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    {alt.category} · {formatDistance(alt.distanceMeters)}
+                  </p>
+                </div>
+                <StatusBadge merchant={alt} compact />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Contact / WhatsApp Preview Drawer */}
       {contactModal && (

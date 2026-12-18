@@ -2,30 +2,47 @@ import { useState } from 'react';
 import {
   ChevronRight,
   Clock,
+  Compass,
   MapPin,
   Navigation,
   Radio,
   Store,
   UserCheck,
 } from 'lucide-react';
-import type { Merchant } from '../../types/yukjajan';
-import { formatDistance, getMerchantStatus } from '../../utils/yukjajanLogic';
+import type { BuyerRadiusFilter, Merchant } from '../../types/yukjajan';
+import {
+  filterMerchantsByRadius,
+  formatDistance,
+  getMerchantStatus,
+} from '../../utils/yukjajanLogic';
 import { StatusBadge } from '../StatusBadge';
 
 interface BuyerMapViewProps {
   merchants: Merchant[];
   initialSelectedMerchantId?: string | null;
+  selectedRadius: BuyerRadiusFilter;
+  onSelectRadius: (radius: BuyerRadiusFilter) => void;
   onOpenMerchantDetail: (merchantId: string) => void;
 }
+
+const MAP_RADIUS_OPTIONS: Array<{ label: string; value: BuyerRadiusFilter }> = [
+  { label: 'Semua', value: null },
+  { label: '100 m', value: 100 },
+  { label: '300 m', value: 300 },
+  { label: '500 m', value: 500 },
+  { label: '1 km', value: 1000 },
+];
 
 export function BuyerMapView({
   merchants,
   initialSelectedMerchantId,
+  selectedRadius,
+  onSelectRadius,
   onOpenMerchantDetail,
 }: BuyerMapViewProps) {
-  const visibleMerchants = merchants.filter(
-    (m) => m.verificationStatus !== 'Ditangguhkan'
-  );
+  const { merchantsInRadius: visibleMerchants, operationalCount } =
+    filterMerchantsByRadius(merchants, selectedRadius);
+
   const [selectedId, setSelectedId] = useState<string>(
     initialSelectedMerchantId ||
       visibleMerchants.find((m) => m.id === 'bakso-mas-budi')?.id ||
@@ -35,6 +52,9 @@ export function BuyerMapView({
 
   const selectedMerchant =
     visibleMerchants.find((m) => m.id === selectedId) ?? visibleMerchants[0];
+  const isMapRadiusEmpty =
+    selectedRadius !== null &&
+    (visibleMerchants.length === 0 || operationalCount === 0);
 
   return (
     <div className="space-y-2.5 pb-4">
@@ -45,6 +65,32 @@ export function BuyerMapView({
         <p className="text-[11px] text-slate-600">
           Posisi terbaru pedagang di Kembaran & Dukuhwaluh, Purwokerto.
         </p>
+      </div>
+
+      {/* Radius Jangkauan Filter */}
+      <div
+        className="flex flex-wrap items-center gap-1.5"
+        role="group"
+        aria-label="Filter radius peta pedagang"
+      >
+        {MAP_RADIUS_OPTIONS.map((opt) => {
+          const active = selectedRadius === opt.value;
+          return (
+            <button
+              key={opt.label}
+              type="button"
+              onClick={() => onSelectRadius(opt.value)}
+              aria-pressed={active}
+              className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 border transition-colors ${
+                active
+                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Legend */}
@@ -215,47 +261,83 @@ export function BuyerMapView({
         })}
       </div>
 
-      {/* Bottom Summary Card when marker clicked */}
-      {selectedMerchant && (
+      {/* Empty State when no operational merchants within chosen radius OR Bottom Summary Card */}
+      {isMapRadiusEmpty ? (
         <div
-          className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3"
-          data-testid="map-selected-card"
+          data-testid="buyer-map-empty-state"
+          className="bg-white border border-orange-200 rounded-2xl p-4 text-center space-y-2.5"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />
-                <span className="truncate">{selectedMerchant.location.landmark}</span>
-              </div>
-              <h3 className="text-base font-extrabold text-[#0F172A] truncate">
-                {selectedMerchant.name}
-              </h3>
-              <p className="text-xs font-medium text-slate-600">
-                {selectedMerchant.type} ·{' '}
-                <span className="font-mono tabular-nums font-bold text-[#0F172A]">
-                  {formatDistance(selectedMerchant.distanceMeters)}
-                </span>{' '}
-                dari posisimu
-              </p>
-            </div>
-            <StatusBadge merchant={selectedMerchant} compact />
+          <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-[#0F172A]">
+            <Compass className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+            <span>
+              Belum ada pedagang buka di radius{' '}
+              {selectedRadius !== null ? formatDistance(selectedRadius) : ''}
+            </span>
           </div>
-
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-1.5 text-xs text-slate-600">
-              <UserCheck className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
-              <span>{getMerchantStatus(selectedMerchant).subLabel}</span>
-            </div>
+          <p className="text-xs text-slate-600">
+            Perluas radius peta untuk melihat pedagang terdekat yang sedang aktif berjualan.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => onOpenMerchantDetail(selectedMerchant.id)}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+              onClick={() => onSelectRadius(500)}
+              className="min-h-[42px] px-3 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold"
             >
-              <span>Lihat detail</span>
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              Perluas ke 500 m
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectRadius(1000)}
+              className="min-h-[42px] px-3 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold"
+            >
+              Perluas ke 1 km
             </button>
           </div>
         </div>
+      ) : (
+        selectedMerchant && (
+          <div
+            className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3"
+            data-testid="map-selected-card"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                  <MapPin className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{selectedMerchant.location.landmark}</span>
+                </div>
+                <h3 className="text-base font-extrabold text-[#0F172A] truncate">
+                  {selectedMerchant.name}
+                </h3>
+                <p className="text-xs font-medium text-slate-600">
+                  {selectedMerchant.type} ·{' '}
+                  <span className="font-mono tabular-nums font-bold text-[#0F172A]">
+                    {formatDistance(selectedMerchant.distanceMeters)}
+                  </span>{' '}
+                  {getMerchantStatus(selectedMerchant).code === 'LOKASI_LAMA'
+                    ? '(perkiraan titik terakhir)'
+                    : 'dari posisimu'}
+                </p>
+              </div>
+              <StatusBadge merchant={selectedMerchant} compact />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 text-xs text-slate-600 min-w-0">
+                <UserCheck className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+                <span className="truncate">{getMerchantStatus(selectedMerchant).subLabel}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenMerchantDetail(selectedMerchant.id)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <span>Lihat detail</span>
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { MapPin, Navigation, Radio } from 'lucide-react';
+import { Clock, MapPin, Navigation, Radio } from 'lucide-react';
 import type { MapCoordinate, Merchant } from '../../types/yukjajan';
 import { formatDistance } from '../../utils/yukjajanLogic';
 import { StatusBadge } from '../StatusBadge';
@@ -30,6 +30,8 @@ export function MerchantJualanView({
   onUpdateMerchantLocation,
   onPreviewInBuyerMode,
 }: MerchantJualanViewProps) {
+  const history = merchant.konekHistory ?? [];
+
   return (
     <div className="space-y-4 pb-6">
       <div>
@@ -117,6 +119,50 @@ export function MerchantJualanView({
           })}
         </div>
       </section>
+
+      {/* Riwayat Sesi Pedagang Konek */}
+      <section
+        className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5"
+        aria-label="Riwayat sesi Pedagang Konek"
+      >
+        <h3 className="text-sm font-extrabold text-[#0F172A] flex items-center gap-1.5">
+          <Clock className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+          <span>Riwayat Sesi Pedagang Konek</span>
+        </h3>
+        <p className="text-[11px] text-slate-500">
+          Catatan sesi hanya tampil untuk akun pedagang sendiri (tidak dibagikan sebagai jejak ke pembeli).
+        </p>
+
+        {history.length > 0 ? (
+          <div className="divide-y divide-slate-100">
+            {history.map((item) => (
+              <div
+                key={item.id}
+                className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#0F172A]">
+                    {item.dateLabel}
+                  </p>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    {item.areaLabel}
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono tabular-nums font-bold text-[#16A34A] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg shrink-0">
+                  {item.durationLabel}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            {merchant.type === 'Keliling'
+              ? 'Belum ada riwayat sesi Pedagang Konek sebelumnya.'
+              : 'Pedagang menetap tidak memerlukan sesi GPS Pedagang Konek.'}
+          </p>
+        )}
+      </section>
     </div>
   );
 }
+

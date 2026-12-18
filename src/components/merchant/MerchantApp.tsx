@@ -31,6 +31,7 @@ interface MerchantAppProps {
   onStopKonek: (merchantId: string) => void;
   onChangeMovementState: (merchantId: string, state: MovementState) => void;
   onRefreshLocationPing: (merchantId: string) => void;
+  onSimulateSignalDrop: (merchantId: string) => void;
   onToggleProductStock: (merchantId: string, productId: string) => void;
   onAddProduct: (
     merchantId: string,
@@ -47,12 +48,17 @@ interface MerchantAppProps {
     location: MapCoordinate,
     distanceMeters: number
   ) => void;
-  onActivatePromo: (
+  onRequestPromoPayment: (
     merchantId: string,
     packageName: '7 Hari' | '30 Hari',
     headline: string,
     subtext: string,
     price: number
+  ) => void;
+  onSubmitPromoProof: (
+    merchantId: string,
+    proofImageUrl: string,
+    proofSizeInfo?: string
   ) => void;
   onDeactivatePromo: (merchantId: string) => void;
   onUpdateMerchantProfile: (
@@ -74,12 +80,14 @@ export function MerchantApp({
   onStopKonek,
   onChangeMovementState,
   onRefreshLocationPing,
+  onSimulateSignalDrop,
   onToggleProductStock,
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
   onUpdateMerchantLocation,
-  onActivatePromo,
+  onRequestPromoPayment,
+  onSubmitPromoProof,
   onDeactivatePromo,
   onUpdateMerchantProfile,
   onSwitchToBuyerMode,
@@ -105,9 +113,11 @@ export function MerchantApp({
       <header className="px-4 py-2.5 bg-white border-b border-slate-200 space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-[#0F172A] text-white font-extrabold text-sm flex items-center justify-center shrink-0">
-              YJ
-            </span>
+            <img
+              src="/assets/aistudio/watermarked_img_1716999847086409175_ff747080.jpg"
+              alt="Logo YukJajan"
+              className="w-8 h-8 rounded-xl object-cover shrink-0 shadow-2xs"
+            />
             <div>
               <span className="text-sm font-extrabold text-[#0F172A] block leading-none">
                 Mode Pedagang
@@ -143,6 +153,8 @@ export function MerchantApp({
             onStopKonek={onStopKonek}
             onChangeMovementState={onChangeMovementState}
             onRefreshLocationPing={onRefreshLocationPing}
+            onSimulateSignalDrop={onSimulateSignalDrop}
+            onToggleProductStock={onToggleProductStock}
             onGoToPromo={() => onChangeTab('promosi')}
           />
         ) : activeTab === 'produk' ? (
@@ -163,7 +175,8 @@ export function MerchantApp({
         ) : activeTab === 'promosi' ? (
           <MerchantPromoView
             merchant={merchant}
-            onActivatePromo={onActivatePromo}
+            onRequestPromoPayment={onRequestPromoPayment}
+            onSubmitPromoProof={onSubmitPromoProof}
             onDeactivatePromo={onDeactivatePromo}
           />
         ) : (

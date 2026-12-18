@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2, Edit3, Plus, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, Edit3, ImagePlus, Plus, Trash2, XCircle } from 'lucide-react';
 import type { CategoryFilter, CategoryRecord, Merchant, ProductItem } from '../../types/yukjajan';
+import { PRODUCT_IMAGE_PRESETS } from '../../data/purwokertoSeed';
+import { compressImageFile } from '../../utils/imageCompression';
 import { formatRupiah } from '../../utils/yukjajanLogic';
 import { VisualThumbnail } from '../StatusBadge';
 
@@ -36,6 +38,12 @@ export function MerchantProductsView({
   );
   const [price, setPrice] = useState('');
   const [unit, setUnit] = useState('porsi');
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [compressionInfo, setCompressionInfo] = useState<{
+    originalLabel: string;
+    compressedLabel: string;
+  } | null>(null);
+  const [isCompressing, setIsCompressing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const availableCategories = categories
@@ -49,6 +57,9 @@ export function MerchantProductsView({
     setCategory(merchant.category);
     setPrice('');
     setUnit('porsi');
+    setImageUrl('');
+    setCompressionInfo(null);
+    setIsCompressing(false);
     setErrorMsg(null);
   };
 
@@ -58,6 +69,9 @@ export function MerchantProductsView({
     setCategory(merchant.category);
     setPrice('');
     setUnit(merchant.category === 'Toko' ? 'bungkus' : 'porsi');
+    setImageUrl(merchant.imageUrl ?? PRODUCT_IMAGE_PRESETS[0].imageUrl);
+    setCompressionInfo(null);
+    setIsCompressing(false);
     setErrorMsg(null);
     setFormOpen(true);
   };
@@ -68,8 +82,35 @@ export function MerchantProductsView({
     setCategory(p.category);
     setPrice(String(p.price));
     setUnit(p.unit);
+    setImageUrl(p.imageUrl ?? '');
+    setCompressionInfo(null);
+    setIsCompressing(false);
     setErrorMsg(null);
     setFormOpen(true);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsCompressing(true);
+    setErrorMsg(null);
+    try {
+      const result = await compressImageFile(file, {
+        maxWidth: 800,
+        maxHeight: 800,
+        quality: 0.76,
+      });
+      setImageUrl(result.dataUrl);
+      setCompressionInfo({
+        originalLabel: result.originalLabel,
+        compressedLabel: result.compressedLabel,
+      });
+    } catch {
+      setErrorMsg('Gagal memproses foto produk. Coba pilih file gambar lain.');
+    } finally {
+      setIsCompressing(false);
+      e.target.value = '';
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -91,12 +132,15 @@ export function MerchantProductsView({
       return;
     }
 
+    const finalImageUrl = imageUrl.trim() || undefined;
+
     if (editingId) {
       onUpdateProduct(merchant.id, editingId, {
         name: trimmedName,
         category,
         price: Math.round(numericPrice),
         unit: trimmedUnit,
+        imageUrl: finalImageUrl,
       });
     } else {
       onAddProduct(merchant.id, {
@@ -105,6 +149,7 @@ export function MerchantProductsView({
         price: Math.round(numericPrice),
         unit: trimmedUnit,
         stock: 'Tersedia',
+        imageUrl: finalImageUrl,
       });
     }
     resetForm();
@@ -209,6 +254,97 @@ export function MerchantProductsView({
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* Foto Produk Picker & Upload */}
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700">Foto Produk</span>
+              <label className="min-h-[34px] px-2.5 py-1 rounded-lg border border-orange-300 bg-orange-50 text-[#EA580C] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-orange-100">
+                <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Unggah Foto</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <VisualThumbnail
+                src={imageUrl || undefined}
+                alt={name || 'Pratinjau foto produk'}
+                category={category}
+                className="w-14 h-14 rounded-xl border border-slate-200"
+              />
+              <div className="flex-1 min-w-0 space-y-1">
+                <p className="text-[11px] font-medium text-slate-600">
+                  {isCompressing
+                    ? 'Mengompresi foto agar hemat kuota...'
+                    : 'Foto unggahan otomatis dikompresi ringan untuk jaringan lemah.'}
+                </p>
+                {compressionInfo && (
+                  <p
+                    data-testid="compression-size-badge"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[#16A34A] text-[11px] font-mono tabular-nums font-bold"
+                  >
+                    <span>
+                      Ukuran: {compressionInfo.originalLabel} →{' '}
+                      {compressionInfo.compressedLabel}
+                    </span>
+                  </p>
+                )}
+                {imageUrl && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImageUrl('');
+                        setCompressionInfo(null);
+                      }}
+                      className="text-[11px] font-bold text-slate-500 hover:text-[#DC2626]"
+                    >
+                      Pakai ikon kategori saja
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {PRODUCT_IMAGE_PRESETS.map((preset) => {
+                const isPicked = imageUrl === preset.imageUrl;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setImageUrl(preset.imageUrl);
+                      setCompressionInfo(null);
+                    }}
+                    title={preset.label}
+                    aria-label={`Pilih foto ${preset.label}`}
+                    aria-pressed={isPicked}
+                    className={`rounded-xl overflow-hidden border-2 p-0.5 transition-colors ${
+                      isPicked
+                        ? 'border-[#EA580C] bg-orange-50'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <img
+                      src={preset.imageUrl}
+                      alt={preset.label}
+                      className="w-full h-11 object-cover rounded-lg"
+                    />
+                    <span className="block text-[9px] font-bold text-slate-700 truncate px-0.5 py-0.5">
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex items-center gap-2 pt-1">

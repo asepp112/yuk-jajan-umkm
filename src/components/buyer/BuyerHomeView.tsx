@@ -1,7 +1,13 @@
-import { Heart, MapPin, Search, Sparkles } from 'lucide-react';
-import type { CategoryFilter, CategoryRecord, Merchant } from '../../types/yukjajan';
+import { Compass, Heart, MapPin, Search, Sparkles } from 'lucide-react';
+import type {
+  BuyerRadiusFilter,
+  CategoryFilter,
+  CategoryRecord,
+  Merchant,
+} from '../../types/yukjajan';
 import {
   filterMerchants,
+  filterMerchantsByRadius,
   formatDistance,
   formatRupiah,
   getMerchantStatus,
@@ -15,10 +21,20 @@ interface BuyerHomeViewProps {
   onSearchChange: (q: string) => void;
   selectedCategory: CategoryFilter;
   onSelectCategory: (cat: CategoryFilter) => void;
+  selectedRadius: BuyerRadiusFilter;
+  onSelectRadius: (radius: BuyerRadiusFilter) => void;
   favoriteMerchantIds: string[];
   onToggleFavoriteMerchant: (merchantId: string) => void;
   onOpenMerchantDetail: (merchantId: string) => void;
 }
+
+const RADIUS_CHIPS: Array<{ label: string; value: BuyerRadiusFilter }> = [
+  { label: 'Semua', value: null },
+  { label: '100 m', value: 100 },
+  { label: '300 m', value: 300 },
+  { label: '500 m', value: 500 },
+  { label: '1 km', value: 1000 },
+];
 
 export function BuyerHomeView({
   merchants,
@@ -27,6 +43,8 @@ export function BuyerHomeView({
   onSearchChange,
   selectedCategory,
   onSelectCategory,
+  selectedRadius,
+  onSelectRadius,
   favoriteMerchantIds,
   onToggleFavoriteMerchant,
   onOpenMerchantDetail,
@@ -36,9 +54,20 @@ export function BuyerHomeView({
     ...categories.filter((c) => c.active).map((c) => c.name as CategoryFilter),
   ];
 
-  const filtered = filterMerchants(merchants, searchQuery, selectedCategory);
+  const filteredByQuery = filterMerchants(merchants, searchQuery, selectedCategory);
+  const { merchantsInRadius: filtered, operationalCount } = filterMerchantsByRadius(
+    filteredByQuery,
+    selectedRadius
+  );
+  const isRadiusEmpty =
+    selectedRadius !== null &&
+    (filtered.length === 0 || (searchQuery.trim() === '' && operationalCount === 0));
+
   const promoMerchant = merchants.find(
-    (m) => m.promo.active && m.verificationStatus !== 'Ditangguhkan'
+    (m) =>
+      m.promo.active &&
+      m.promo.status === 'Aktif' &&
+      m.verificationStatus !== 'Ditangguhkan'
   );
 
   return (
@@ -99,6 +128,35 @@ export function BuyerHomeView({
             );
           })}
         </div>
+
+        {/* Radius Jangkauan Filter */}
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter radius jarak pedagang"
+        >
+          <span className="text-[11px] font-bold text-slate-600 shrink-0 pr-0.5">
+            Radius:
+          </span>
+          {RADIUS_CHIPS.map((chip) => {
+            const active = selectedRadius === chip.value;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => onSelectRadius(chip.value)}
+                aria-pressed={active}
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 border transition-colors ${
+                  active
+                    ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400'
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Promo Minggu Ini Banner */}
@@ -149,19 +207,54 @@ export function BuyerHomeView({
           </span>
         </div>
 
-        {filtered.length === 0 ? (
+        {isRadiusEmpty ? (
+          <div
+            data-testid="buyer-radius-empty-state"
+            className="bg-white border border-orange-200 rounded-2xl p-5 text-center space-y-3"
+          >
+            <div className="w-11 h-11 rounded-2xl bg-orange-50 text-[#EA580C] flex items-center justify-center mx-auto">
+              <Compass className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-extrabold text-[#0F172A]">
+                Belum ada pedagang yang buka di radius{' '}
+                {selectedRadius !== null ? formatDistance(selectedRadius) : ''}
+              </p>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Coba perluas jangkauan pencarianmu agar pedagang yang sedang buka di sekitar Kampus 2 UHB terlihat.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => onSelectRadius(500)}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold"
+              >
+                Perluas ke 500 m
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectRadius(1000)}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold"
+              >
+                Perluas ke 1 km
+              </button>
+            </div>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-3">
             <p className="text-sm font-bold text-[#0F172A]">
               Tidak ada pedagang yang cocok dengan pencarianmu.
             </p>
             <p className="text-xs text-slate-600">
-              Coba kata kunci lain atau pilih kategori Semua.
+              Coba kata kunci lain, perbesar radius, atau pilih kategori Semua.
             </p>
             <button
               type="button"
               onClick={() => {
                 onSearchChange('');
                 onSelectCategory('Semua');
+                onSelectRadius(null);
               }}
               className="min-h-[44px] px-4 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-bold"
             >

@@ -1,12 +1,15 @@
 import type {
+  BuyerRadiusFilter,
   CategoryFilter,
   ComputedStatusCode,
   Merchant,
+  MerchantPromo,
   MovementState,
   NotificationSettings,
 } from '../types/yukjajan';
 
 export const NOTIFICATION_COOLDOWN_MS = 60 * 60 * 1000; // 60 menit
+export const PROMO_EXPIRING_SOON_MS = 2 * 24 * 60 * 60 * 1000; // 2 hari
 
 export interface StatusDisplay {
   code: ComputedStatusCode;
@@ -303,3 +306,91 @@ export function evaluateRadiusNotification(params: {
     message: `Hanya ${distanceText} dari lokasimu. Cek stok produknya sekarang.`,
   };
 }
+
+export function getSimilarOpenAlternatives(
+  targetMerchant: Merchant,
+  allMerchants: Merchant[],
+  limit = 2
+): Merchant[] {
+  return allMerchants
+    .filter((m) => {
+      if (m.id === targetMerchant.id) return false;
+      if (m.verificationStatus === 'Ditangguhkan') return false;
+      const st = getMerchantStatus(m);
+      return st.code === 'BUKA' || st.code === 'LIVE';
+    })
+    .sort((a, b) => {
+      const aSameCat = a.category === targetMerchant.category ? 0 : 1;
+      const bSameCat = b.category === targetMerchant.category ? 0 : 1;
+      if (aSameCat !== bSameCat) return aSameCat - bSameCat;
+      return a.distanceMeters - b.distanceMeters;
+    })
+    .slice(0, limit);
+}
+
+export function filterMerchantsByRadius(
+  merchants: Merchant[],
+  radiusMeters: BuyerRadiusFilter
+): {
+  merchantsInRadius: Merchant[];
+  operationalCount: number;
+} {
+  const activeMerchants = merchants.filter(
+    (m) => m.verificationStatus !== 'Ditangguhkan'
+  );
+  const inRadius =
+    radiusMeters === null
+      ? activeMerchants
+      : activeMerchants.filter((m) => m.distanceMeters <= radiusMeters);
+
+  const operationalCount = inRadius.filter(
+    (m) => getMerchantStatus(m).isOperational
+  ).length;
+
+  return {
+    merchantsInRadius: inRadius,
+    operationalCount,
+  };
+}
+
+export function isPromoExpiringSoon(
+  promo: MerchantPromo,
+  nowMs: number = Date.now()
+): boolean {
+  if (!promo.active || promo.status !== 'Aktif' || !promo.expiresAtMs) {
+    return false;
+  }
+  const remaining = promo.expiresAtMs - nowMs;
+  return remaining > 0 && remaining < PROMO_EXPIRING_SOON_MS;
+}
+
+export function getPromoRemainingLabel(
+  expiresAtMs: number | undefined,
+  nowMs: number = Date.now()
+): string {
+  if (!expiresAtMs) return 'Aktif';
+  const remaining = expiresAtMs - nowMs;
+  if (remaining <= 0) return 'Masa promo berakhir';
+  const totalHours = Math.max(1, Math.floor(remaining / (60 * 60 * 1000)));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  if (days > 0) {
+    return hours > 0
+      ? `Sisa ${days} hari ${hours} jam`
+      : `Sisa ${days} hari`;
+  }
+  return `Sisa ${hours} jam`;
+}
+
+export function formatFileSize(bytes: number): string {
+  const safe = Math.max(0, Math.round(bytes));
+  if (safe < 1024) {
+    return `${safe} B`;
+  }
+  if (safe < 1024 * 1024) {
+    return `${Math.max(1, Math.round(safe / 1024))} KB`;
+  }
+  return `${(safe / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+

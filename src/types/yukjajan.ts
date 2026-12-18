@@ -2,7 +2,14 @@ export type AppRole = 'pembeli' | 'pedagang' | 'admin';
 
 export type BuyerTab = 'beranda' | 'peta' | 'favorit' | 'notif' | 'akun';
 export type MerchantTab = 'dashboard' | 'produk' | 'jualan' | 'promosi' | 'akun';
-export type AdminTab = 'ringkasan' | 'pengguna' | 'kategori' | 'laporan';
+export type AdminTab =
+  | 'ringkasan'
+  | 'pengguna'
+  | 'pedagang'
+  | 'kategori'
+  | 'produk'
+  | 'iklan'
+  | 'laporan';
 
 export type MerchantType = 'Menetap' | 'Keliling';
 
@@ -39,12 +46,25 @@ export interface MapCoordinate {
 
 export type VerificationStatus = 'Aktif' | 'Menunggu' | 'Ditangguhkan';
 
+export type PromoStatus =
+  | 'Nonaktif'
+  | 'Menunggu Pembayaran'
+  | 'Diverifikasi Admin'
+  | 'Aktif'
+  | 'Ditolak';
+
 export interface MerchantPromo {
   active: boolean;
+  status: PromoStatus;
   packageName: '7 Hari' | '30 Hari' | null;
   headline: string;
   subtext: string;
   pricePerPeriod?: number;
+  proofImageUrl?: string;
+  proofSizeInfo?: string;
+  proofSubmittedAtMs?: number;
+  expiresAtMs?: number;
+  rejectionReason?: string;
 }
 
 export interface Merchant {
@@ -67,13 +87,26 @@ export interface Merchant {
   imageUrl?: string;
   favoritesCount: number;
   viewsCount: number;
+  waClicksCount: number;
   promoClicksCount: number;
   verificationStatus: VerificationStatus;
   promo: MerchantPromo;
+  konekHistory?: Array<{
+    id: string;
+    dateLabel: string;
+    durationLabel: string;
+    areaLabel: string;
+  }>;
   products: ProductItem[];
 }
 
+export interface BuyerPreferences {
+  preferredCategories: Array<Exclude<CategoryFilter, 'Semua'>>;
+  locationPermission: 'granted' | 'deferred';
+}
+
 export type RadiusOption = 100 | 300 | 500 | 1000;
+export type BuyerRadiusFilter = RadiusOption | null;
 export type NotificationFilterMode = 'favorit' | 'kategori' | 'semua';
 
 export interface NotificationSettings {

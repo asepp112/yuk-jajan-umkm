@@ -8,12 +8,16 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\SellerStatusController;
 use Illuminate\Support\Facades\Route;
 
-// Public Auth & Discovery Routes
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+// Public Auth & Discovery Routes (dengan Rate Limiting)
+Route::middleware('throttle:otp-login')->group(function () {
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login', [AuthController::class, 'login']);
+});
 
 Route::get('/sellers/nearby', [NearbySellerController::class, 'index']);
 Route::get('/sellers/{id}', [NearbySellerController::class, 'show']);
+Route::post('/sellers/{id}/wa-click', [NearbySellerController::class, 'trackWaClick'])
+    ->middleware('throttle:wa-click');
 Route::get('/products', [ProductController::class, 'index']);
 
 // Authenticated Routes (Laravel Sanctum)

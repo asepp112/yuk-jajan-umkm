@@ -5,6 +5,22 @@ import type {
   Merchant,
 } from '../types/yukjajan';
 
+export const SAMPLE_TRANSFER_PROOF_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" viewBox="0 0 360 220">
+      <rect width="360" height="220" rx="16" fill="#F8FAFC"/>
+      <rect x="14" y="14" width="332" height="192" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+      <rect x="14" y="14" width="332" height="44" rx="12" fill="#16A34A"/>
+      <text x="30" y="42" fill="#FFFFFF" font-family="sans-serif" font-size="15" font-weight="bold">BUKTI TRANSFER QRIS / BANK</text>
+      <text x="30" y="84" fill="#0F172A" font-family="sans-serif" font-size="13" font-weight="bold">Status: Transfer Berhasil</text>
+      <text x="30" y="108" fill="#475569" font-family="sans-serif" font-size="12">Tujuan: Rekening YukJajan UMKM (BRI)</text>
+      <text x="30" y="130" fill="#475569" font-family="sans-serif" font-size="12">Pengirim: Sri Wahyuni / Paket Promo 7 Hari</text>
+      <text x="30" y="158" fill="#EA580C" font-family="monospace" font-size="18" font-weight="bold">Nominal: Rp15.000</text>
+      <text x="30" y="186" fill="#64748B" font-family="monospace" font-size="11">REF: YJ-PWT-20260418-8821</text>
+    </svg>`
+  );
+
 export const SEED_MERCHANTS: Merchant[] = [
   {
     id: 'warung-bu-tini',
@@ -23,17 +39,19 @@ export const SEED_MERCHANTS: Merchant[] = [
     movementState: 'stopped',
     lastUpdatedSecondsAgo: 180,
     location: {
-      x: 34,
-      y: 36,
+      x: 18,
+      y: 24,
       landmark: 'Jl. Raden Patah No. 18, Kembaran',
     },
     imageUrl: '/src/assets/images/merchant_warung_bu_tini_1797336198129.jpg',
     favoritesCount: 42,
     viewsCount: 284,
+    waClicksCount: 38,
     promoClicksCount: 19,
     verificationStatus: 'Aktif',
     promo: {
       active: false,
+      status: 'Nonaktif',
       packageName: null,
       headline: '',
       subtext: '',
@@ -67,6 +85,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 28000,
         unit: 'kg',
         stock: 'Habis',
+        imageUrl: '/src/assets/images/merchant_warung_bu_tini_1797336198129.jpg',
       },
     ],
   },
@@ -87,21 +106,39 @@ export const SEED_MERCHANTS: Merchant[] = [
     movementState: 'moving',
     lastUpdatedSecondsAgo: 20,
     location: {
-      x: 63,
-      y: 38,
+      x: 54,
+      y: 33,
       landmark: 'Sekitar Gerbang Utama UHB Kampus 2',
     },
     imageUrl: '/src/assets/images/merchant_bakso_mas_budi_1797336199659.jpg',
     favoritesCount: 68,
     viewsCount: 412,
+    waClicksCount: 54,
     promoClicksCount: 31,
     verificationStatus: 'Aktif',
     promo: {
-      active: false,
-      packageName: null,
-      headline: '',
-      subtext: '',
+      active: true,
+      status: 'Aktif',
+      packageName: '7 Hari',
+      headline: 'Promo Spesial: Bakso Mas Budi',
+      subtext: 'Datang langsung atau hubungi WhatsApp untuk cek stok hari ini!',
+      pricePerPeriod: 15000,
+      expiresAtMs: Date.now() + 36 * 60 * 60 * 1000, // 36 jam (< 2 hari) -> tampilkan pengingat otomatis
     },
+    konekHistory: [
+      {
+        id: 'kh-1',
+        dateLabel: 'Kemarin · 10:15 – 16:40',
+        durationLabel: '6 jam 25 mnt',
+        areaLabel: 'Gerbang Utama UHB & Kosan Dukuhwaluh',
+      },
+      {
+        id: 'kh-2',
+        dateLabel: '2 hari lalu · 09:45 – 16:10',
+        durationLabel: '6 jam 25 mnt',
+        areaLabel: 'Jl. Raden Patah, Kembaran',
+      },
+    ],
     products: [
       {
         id: 'p-bakso-urat',
@@ -121,6 +158,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 10000,
         unit: 'porsi',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/product_bakso_komplit_1797499727421.jpg',
       },
       {
         id: 'p-es-teh-budi',
@@ -130,6 +168,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 3000,
         unit: 'gelas',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/product_es_teh_manis_1797499727547.jpg',
       },
     ],
   },
@@ -150,16 +189,19 @@ export const SEED_MERCHANTS: Merchant[] = [
     movementState: 'stopped',
     lastUpdatedSecondsAgo: 45,
     location: {
-      x: 32,
-      y: 59,
+      x: 20,
+      y: 52,
       landmark: 'Gang Kosan Dukuhwaluh Barat',
     },
+    imageUrl: '/src/assets/images/product_sayur_segar_1797499726204.jpg',
     favoritesCount: 37,
     viewsCount: 195,
+    waClicksCount: 26,
     promoClicksCount: 8,
     verificationStatus: 'Aktif',
     promo: {
       active: false,
+      status: 'Nonaktif',
       packageName: null,
       headline: '',
       subtext: '',
@@ -173,6 +215,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 3000,
         unit: 'ikat',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/product_sayur_segar_1797499726204.jpg',
       },
       {
         id: 'p-tempe-mendoan',
@@ -182,6 +225,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 5000,
         unit: 'bungkus',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/product_sayur_segar_1797499726204.jpg',
       },
     ],
   },
@@ -202,22 +246,35 @@ export const SEED_MERCHANTS: Merchant[] = [
     movementState: 'stopped',
     lastUpdatedSecondsAgo: 1500, // 25 menit lalu -> LOKASI LAMA
     location: {
-      x: 72,
-      y: 34,
+      x: 83,
+      y: 26,
       landmark: 'Pertigaan Jl. Raya Dukuhwaluh',
     },
     imageUrl: '/src/assets/images/promo_es_dawet_bu_sri_1797336197532.jpg',
     favoritesCount: 54,
     viewsCount: 360,
+    waClicksCount: 41,
     promoClicksCount: 74,
     verificationStatus: 'Aktif',
     promo: {
-      active: true,
+      active: false,
+      status: 'Diverifikasi Admin',
       packageName: '7 Hari',
       headline: 'Promo Minggu Ini: Es Dawet Bu Sri',
       subtext: 'Gratis tambah tape ketan atau nangka untuk mahasiswa UHB sampai Jumat!',
       pricePerPeriod: 15000,
+      proofImageUrl: SAMPLE_TRANSFER_PROOF_SVG,
+      proofSizeInfo: '840 KB → 48 KB',
+      proofSubmittedAtMs: Date.now() - 25 * 60 * 1000,
     },
+    konekHistory: [
+      {
+        id: 'kh-sri-1',
+        dateLabel: 'Hari ini · 10:00 – 14:15',
+        durationLabel: '4 jam 15 mnt',
+        areaLabel: 'Pertigaan Jl. Raya Dukuhwaluh',
+      },
+    ],
     products: [
       {
         id: 'p-dawet-ori',
@@ -237,6 +294,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 8000,
         unit: 'gelas',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/promo_es_dawet_bu_sri_1797336197532.jpg',
       },
     ],
   },
@@ -257,16 +315,19 @@ export const SEED_MERCHANTS: Merchant[] = [
     movementState: 'stopped',
     lastUpdatedSecondsAgo: 4200,
     location: {
-      x: 24,
-      y: 72,
+      x: 20,
+      y: 80,
       landmark: 'Jl. Sunan Ampel No. 4, Kembaran',
     },
+    imageUrl: '/src/assets/images/product_beras_sembako_1797336200767.jpg',
     favoritesCount: 19,
     viewsCount: 118,
+    waClicksCount: 12,
     promoClicksCount: 4,
     verificationStatus: 'Aktif',
     promo: {
       active: false,
+      status: 'Nonaktif',
       packageName: null,
       headline: '',
       subtext: '',
@@ -280,6 +341,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 17500,
         unit: 'bungkus',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/product_beras_sembako_1797336200767.jpg',
       },
       {
         id: 'p-lpg-3kg',
@@ -289,6 +351,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 20000,
         unit: 'tabung',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/merchant_warung_bu_tini_1797336198129.jpg',
       },
     ],
   },
@@ -309,17 +372,19 @@ export const SEED_MERCHANTS: Merchant[] = [
     movementState: 'stopped',
     lastUpdatedSecondsAgo: 3600,
     location: {
-      x: 78,
-      y: 68,
+      x: 82,
+      y: 58,
       landmark: 'Sekitar Taman Kota Kembaran',
     },
     imageUrl: '/src/assets/images/merchant_roti_pak_joko_1797336200123.jpg',
     favoritesCount: 31,
     viewsCount: 205,
+    waClicksCount: 22,
     promoClicksCount: 9,
     verificationStatus: 'Aktif',
     promo: {
       active: false,
+      status: 'Nonaktif',
       packageName: null,
       headline: '',
       subtext: '',
@@ -343,6 +408,7 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 4000,
         unit: 'buah',
         stock: 'Habis',
+        imageUrl: '/src/assets/images/merchant_roti_pak_joko_1797336200123.jpg',
       },
     ],
   },
@@ -363,16 +429,19 @@ export const SEED_MERCHANTS: Merchant[] = [
     movementState: 'stopped',
     lastUpdatedSecondsAgo: 5400,
     location: {
-      x: 62,
-      y: 78,
+      x: 56,
+      y: 80,
       landmark: 'Lapangan Desa Dukuhwaluh',
     },
+    imageUrl: '/src/assets/images/product_cilok_kuah_1797499729234.jpg',
     favoritesCount: 14,
     viewsCount: 62,
+    waClicksCount: 5,
     promoClicksCount: 0,
     verificationStatus: 'Menunggu',
     promo: {
       active: false,
+      status: 'Nonaktif',
       packageName: null,
       headline: '',
       subtext: '',
@@ -386,8 +455,47 @@ export const SEED_MERCHANTS: Merchant[] = [
         price: 5000,
         unit: 'porsi',
         stock: 'Tersedia',
+        imageUrl: '/src/assets/images/product_cilok_kuah_1797499729234.jpg',
       },
     ],
+  },
+];
+
+export const PRODUCT_IMAGE_PRESETS: Array<{
+  label: string;
+  imageUrl: string;
+}> = [
+  {
+    label: 'Bakso Urat',
+    imageUrl: '/src/assets/images/merchant_bakso_mas_budi_1797336199659.jpg',
+  },
+  {
+    label: 'Bakso Komplit',
+    imageUrl: '/src/assets/images/product_bakso_komplit_1797499727421.jpg',
+  },
+  {
+    label: 'Es Teh Manis',
+    imageUrl: '/src/assets/images/product_es_teh_manis_1797499727547.jpg',
+  },
+  {
+    label: 'Es Dawet',
+    imageUrl: '/src/assets/images/promo_es_dawet_bu_sri_1797336197532.jpg',
+  },
+  {
+    label: 'Sayur & Tempe',
+    imageUrl: '/src/assets/images/product_sayur_segar_1797499726204.jpg',
+  },
+  {
+    label: 'Cilok Kuah',
+    imageUrl: '/src/assets/images/product_cilok_kuah_1797499729234.jpg',
+  },
+  {
+    label: 'Roti & Kue',
+    imageUrl: '/src/assets/images/merchant_roti_pak_joko_1797336200123.jpg',
+  },
+  {
+    label: 'Beras & Sembako',
+    imageUrl: '/src/assets/images/product_beras_sembako_1797336200767.jpg',
   },
 ];
 

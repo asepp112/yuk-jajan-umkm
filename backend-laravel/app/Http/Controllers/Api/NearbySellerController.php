@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Seller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class NearbySellerController extends Controller
 {
@@ -69,5 +70,26 @@ class NearbySellerController extends Controller
             ->findOrFail($id);
 
         return response()->json(['data' => $seller]);
+    }
+
+    public function trackWaClick(Request $request, int $id): JsonResponse
+    {
+        $seller = Seller::where('verification_status', 'active')->findOrFail($id);
+
+        $actor = $request->user()?->id ? 'user_' . $request->user()->id : 'ip_' . sha1((string) $request->ip());
+        $dedupKey = "yukjajan:wa_click_dedup:{$seller->id}:{$actor}";
+
+        // Deduplikasi 5 menit agar klik berulang dari perangkat yang sama tidak memanipulasi metrik
+        if (Cache::add($dedupKey, 1, now()->addMinutes(5))) {
+            $seller->increment('wa_clicks_count');
+            $counted = true;
+        } else {
+            $counted = false;
+        }
+
+        return response()->json([
+            'counted' => $counted,
+            'wa_clicks_count' => $seller->fresh()->wa_clicks_count,
+        ]);
     }
 }

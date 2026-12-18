@@ -12,6 +12,8 @@ import type {
   AppNotification,
   AppRole,
   BuyerAccountRecord,
+  BuyerPreferences,
+  BuyerRadiusFilter,
   BuyerTab,
   CategoryFilter,
   CategoryRecord,
@@ -39,7 +41,7 @@ import { MerchantApp } from './components/merchant/MerchantApp';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { StatusBadge } from './components/StatusBadge';
 
-const STORAGE_KEY = 'yukjajan_mvp_state_v1';
+const STORAGE_KEY = 'yukjajan_mvp_state_v1_2';
 
 interface PersistedState {
   merchants: Merchant[];
@@ -48,6 +50,7 @@ interface PersistedState {
   reports: AdminReportRecord[];
   favoriteMerchantIds: string[];
   favoriteProductIds: string[];
+  buyerPreferences: BuyerPreferences;
   notificationSettings: NotificationSettings;
   notifications: AppNotification[];
   lastNotifiedAtMs: Record<string, number>;
@@ -61,6 +64,10 @@ function createInitialState(): PersistedState {
     reports: SEED_REPORTS,
     favoriteMerchantIds: ['bakso-mas-budi', 'warung-bu-tini'],
     favoriteProductIds: ['p-beras-5kg', 'p-bakso-urat'],
+    buyerPreferences: {
+      preferredCategories: ['Makanan', 'Toko'],
+      locationPermission: 'granted',
+    },
     notificationSettings: {
       enabled: true,
       radiusMeters: 300,
@@ -84,19 +91,59 @@ function createInitialState(): PersistedState {
 }
 
 function loadSavedState(): PersistedState {
+  const initial = createInitialState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialState();
+    if (!raw) return initial;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     if (!Array.isArray(parsed.merchants) || parsed.merchants.length === 0) {
-      return createInitialState();
+      return initial;
     }
     return {
-      ...createInitialState(),
+      ...initial,
       ...parsed,
+      merchants: parsed.merchants.map((m) => {
+        const seedMerchant = SEED_MERCHANTS.find((sm) => sm.id === m.id);
+        const rawPromo = m.promo ?? seedMerchant?.promo;
+        return {
+          ...m,
+          imageUrl: m.imageUrl ?? seedMerchant?.imageUrl,
+          waClicksCount: typeof m.waClicksCount === 'number' ? m.waClicksCount : 0,
+          promo: {
+            active: Boolean(rawPromo?.active),
+            status:
+              rawPromo?.status ??
+              (rawPromo?.active ? 'Aktif' : 'Nonaktif'),
+            packageName: rawPromo?.packageName ?? null,
+            headline: rawPromo?.headline ?? '',
+            subtext: rawPromo?.subtext ?? '',
+            pricePerPeriod: rawPromo?.pricePerPeriod,
+            proofImageUrl: rawPromo?.proofImageUrl,
+            proofSizeInfo: rawPromo?.proofSizeInfo,
+            proofSubmittedAtMs: rawPromo?.proofSubmittedAtMs,
+            expiresAtMs:
+              rawPromo?.expiresAtMs ??
+              (rawPromo?.active ? Date.now() + 36 * 60 * 60 * 1000 : undefined),
+            rejectionReason: rawPromo?.rejectionReason,
+          },
+          products: (m.products ?? []).map((p) => {
+            const seedProduct = seedMerchant?.products.find(
+              (sp) => sp.id === p.id
+            );
+            return {
+              ...p,
+              imageUrl: p.imageUrl ?? seedProduct?.imageUrl,
+            };
+          }),
+        };
+      }),
+      buyerPreferences: {
+        ...initial.buyerPreferences,
+        ...(parsed.buyerPreferences ?? {}),
+      },
     };
   } catch {
-    return createInitialState();
+    return initial;
   }
 }
 
@@ -109,6 +156,7 @@ export default function App() {
   const [selectedMerchantDetailId, setSelectedMerchantDetailId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('Semua');
+  const [selectedRadius, setSelectedRadius] = useState<BuyerRadiusFilter>(null);
 
   const [merchantTab, setMerchantTab] = useState<MerchantTab>('dashboard');
   const [activeMerchantId, setActiveMerchantId] = useState<string>('bakso-mas-budi');
@@ -317,6 +365,15 @@ export default function App() {
     }));
   };
 
+  const handleSimulateSignalDrop = (merchantId: string) => {
+    setState((prev) => ({
+      ...prev,
+      merchants: prev.merchants.map((m) =>
+        m.id === merchantId ? { ...m, lastUpdatedSecondsAgo: 1500 } : m
+      ),
+    }));
+  };
+
   const handleToggleProductStock = (merchantId: string, productId: string) => {
     setState((prev) => ({
       ...prev,
@@ -412,7 +469,23 @@ export default function App() {
     }));
   };
 
-  const handleActivatePromo = (
+  const handleRemoveProductImage = (merchantId: string, productId: string) => {
+    setState((prev) => ({
+      ...prev,
+      merchants: prev.merchants.map((m) =>
+        m.id === merchantId
+          ? {
+              ...m,
+              products: m.products.map((p) =>
+                p.id === productId ? { ...p, imageUrl: undefined } : p
+              ),
+            }
+          : m
+      ),
+    }));
+  };
+
+  const handleRequestPromoPayment = (
     merchantId: string,
     packageName: '7 Hari' | '30 Hari',
     headline: string,
@@ -421,23 +494,135 @@ export default function App() {
   ) => {
     setState((prev) => ({
       ...prev,
+      merchants: prev.merchants.map((m) =>
+        m.id === merchantId
+          ? {
+              ...m,
+              promo: {
+                ...m.promo,
+                active: false,
+                status: 'Menunggu Pembayaran',
+                packageName,
+                headline,
+                subtext,
+                pricePerPeriod: price,
+                rejectionReason: undefined,
+              },
+            }
+          : m
+      ),
+    }));
+  };
+
+  const handleSubmitPromoProof = (
+    merchantId: string,
+    proofImageUrl: string,
+    proofSizeInfo?: string
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      merchants: prev.merchants.map((m) =>
+        m.id === merchantId
+          ? {
+              ...m,
+              promo: {
+                ...m.promo,
+                active: false,
+                status: 'Diverifikasi Admin',
+                proofImageUrl,
+                proofSizeInfo,
+                proofSubmittedAtMs: Date.now(),
+                rejectionReason: undefined,
+              },
+            }
+          : m
+      ),
+    }));
+  };
+
+  const handleApprovePromo = (merchantId: string) => {
+    setState((prev) => ({
+      ...prev,
+      merchants: prev.merchants.map((m) => {
+        if (m.id === merchantId) {
+          const durationDays = m.promo.packageName === '30 Hari' ? 30 : 7;
+          return {
+            ...m,
+            promo: {
+              ...m.promo,
+              active: true,
+              status: 'Aktif',
+              expiresAtMs: Date.now() + durationDays * 24 * 60 * 60 * 1000,
+              rejectionReason: undefined,
+            },
+          };
+        }
+        return {
+          ...m,
+          promo: {
+            ...m.promo,
+            active: false,
+            status: m.promo.status === 'Aktif' ? 'Nonaktif' : m.promo.status,
+          },
+        };
+      }),
+    }));
+  };
+
+  const handleRejectPromo = (merchantId: string, reason?: string) => {
+    setState((prev) => ({
+      ...prev,
+      merchants: prev.merchants.map((m) =>
+        m.id === merchantId
+          ? {
+              ...m,
+              promo: {
+                ...m.promo,
+                active: false,
+                status: 'Ditolak',
+                rejectionReason:
+                  reason || 'Bukti transfer tidak terbaca atau nominal belum sesuai.',
+              },
+            }
+          : m
+      ),
+    }));
+  };
+
+  const handleActivatePromo = (
+    merchantId: string,
+    packageName: '7 Hari' | '30 Hari',
+    headline: string,
+    subtext: string,
+    price: number
+  ) => {
+    const durationDays = packageName === '30 Hari' ? 30 : 7;
+    setState((prev) => ({
+      ...prev,
       merchants: prev.merchants.map((m) => {
         if (m.id === merchantId) {
           return {
             ...m,
             promo: {
+              ...m.promo,
               active: true,
+              status: 'Aktif',
               packageName,
               headline,
               subtext,
               pricePerPeriod: price,
+              expiresAtMs: Date.now() + durationDays * 24 * 60 * 60 * 1000,
+              rejectionReason: undefined,
             },
           };
         }
-        // Keep one spotlight promo active at a time for clean Beranda showcase
         return {
           ...m,
-          promo: { ...m.promo, active: false },
+          promo: {
+            ...m.promo,
+            active: false,
+            status: m.promo.status === 'Aktif' ? 'Nonaktif' : m.promo.status,
+          },
         };
       }),
     }));
@@ -448,7 +633,10 @@ export default function App() {
       ...prev,
       merchants: prev.merchants.map((m) =>
         m.id === merchantId
-          ? { ...m, promo: { ...m.promo, active: false } }
+          ? {
+              ...m,
+              promo: { ...m.promo, active: false, status: 'Nonaktif' },
+            }
           : m
       ),
     }));
@@ -536,6 +724,23 @@ export default function App() {
     setSelectedMerchantDetailId(merchantId);
   };
 
+  const handleTrackWhatsAppClick = (merchantId: string) => {
+    setState((prev) => ({
+      ...prev,
+      merchants: prev.merchants.map((m) =>
+        m.id === merchantId
+          ? {
+              ...m,
+              waClicksCount: (m.waClicksCount ?? 0) + 1,
+              promoClicksCount: m.promo.active
+                ? m.promoClicksCount + 1
+                : m.promoClicksCount,
+            }
+          : m
+      ),
+    }));
+  };
+
   const openMerchantsNow = state.merchants.filter(
     (m) =>
       m.verificationStatus === 'Aktif' && getMerchantStatus(m).isOperational
@@ -547,9 +752,11 @@ export default function App() {
       <header className="sticky top-0 z-50 bg-white border-b border-slate-200 px-2.5 sm:px-6 py-1.5 sm:py-2">
         <div className="max-w-7xl mx-auto flex items-center justify-center md:justify-between gap-2">
           <div className="hidden md:flex items-center gap-2.5 whitespace-nowrap shrink-0">
-            <span className="w-8 h-8 rounded-xl bg-[#EA580C] text-white font-extrabold text-sm flex items-center justify-center">
-              YJ
-            </span>
+            <img
+              src="/assets/aistudio/watermarked_img_1716999847086409175_ff747080.jpg"
+              alt="Logo YukJajan"
+              className="w-8 h-8 rounded-xl object-cover shrink-0 shadow-2xs"
+            />
             <span className="text-base font-extrabold tracking-tight text-[#0F172A]">
               YukJajan
             </span>
@@ -620,6 +827,12 @@ export default function App() {
             onToggleBuyerStatus={handleToggleBuyerStatus}
             onAddCategory={handleAddCategory}
             onToggleCategoryActive={handleToggleCategoryActive}
+            onToggleProductStock={handleToggleProductStock}
+            onRemoveProductImage={handleRemoveProductImage}
+            onActivatePromo={handleActivatePromo}
+            onApprovePromo={handleApprovePromo}
+            onRejectPromo={handleRejectPromo}
+            onDeactivatePromo={handleDeactivatePromo}
             onResolveReport={handleResolveReport}
             onInspectMerchantAsBuyer={(merchantId) => {
               setRole('pembeli');
@@ -654,10 +867,17 @@ export default function App() {
                     onSearchChange={setSearchQuery}
                     selectedCategory={selectedCategory}
                     onSelectCategory={setSelectedCategory}
+                    selectedRadius={selectedRadius}
+                    onSelectRadius={setSelectedRadius}
                     favoriteMerchantIds={state.favoriteMerchantIds}
                     favoriteProductIds={state.favoriteProductIds}
                     onToggleFavoriteMerchant={toggleFavoriteMerchant}
                     onToggleFavoriteProduct={toggleFavoriteProduct}
+                    buyerPreferences={state.buyerPreferences}
+                    onUpdateBuyerPreferences={(next) =>
+                      setState((prev) => ({ ...prev, buyerPreferences: next }))
+                    }
+                    onTrackWhatsAppClick={handleTrackWhatsAppClick}
                     notificationSettings={state.notificationSettings}
                     onUpdateNotificationSettings={(next) =>
                       setState((prev) => ({ ...prev, notificationSettings: next }))
@@ -693,12 +913,14 @@ export default function App() {
                     onStopKonek={handleStopKonek}
                     onChangeMovementState={handleChangeMovementState}
                     onRefreshLocationPing={handleRefreshLocationPing}
+                    onSimulateSignalDrop={handleSimulateSignalDrop}
                     onToggleProductStock={handleToggleProductStock}
                     onAddProduct={handleAddProduct}
                     onUpdateProduct={handleUpdateProduct}
                     onDeleteProduct={handleDeleteProduct}
                     onUpdateMerchantLocation={handleUpdateMerchantLocation}
-                    onActivatePromo={handleActivatePromo}
+                    onRequestPromoPayment={handleRequestPromoPayment}
+                    onSubmitPromoProof={handleSubmitPromoProof}
                     onDeactivatePromo={handleDeactivatePromo}
                     onUpdateMerchantProfile={handleUpdateMerchantProfile}
                     onSwitchToBuyerMode={(focusMerchantId) => {
@@ -806,7 +1028,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setRole('admin');
-                      setAdminTab('pengguna');
+                      setAdminTab('pedagang');
                     }}
                     className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 text-left text-xs font-bold text-[#0F172A] hover:bg-slate-50 flex items-center justify-between"
                   >
